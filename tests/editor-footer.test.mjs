@@ -43,7 +43,12 @@ test("the editor's footer has the email footer's lines", () => {
 	const email = renderEmail({ format: "rich", html: "<p>Hi</p>", newsletter });
 	const reason = "You're receiving this because you subscribed to Field notes.";
 	assert.ok(email.html.includes(`${reason} <a `), "Unsubscribe follows the first sentence, on its line");
-	assert.match(email.html, />Unsubscribe<\/a><br>1 Main St, Springfield/);
+	// The address is an anchor's text with no href: mail apps link a street address to a map, and leave an anchor's
+	// text alone. It opens nothing.
+	const address = /Unsubscribe<\/a><br><a ([^>]*)>1 Main St, Springfield<\/a>/.exec(email.html);
+	assert.ok(address, "the address follows Unsubscribe, on its line");
+	assert.ok(!/\bhref=/.test(address[1]), "the address is not a link");
+	assert.ok(email.html.includes('<meta name="format-detection" content="address=no">'));
 	// Plain text keeps the unsubscribe address on a line of its own.
 	assert.deepEqual(email.text.split("\n").slice(-4), ["—", reason, `Unsubscribe: ${UNSUBSCRIBE_PLACEHOLDER}`, "1 Main St, Springfield"]);
 
