@@ -4,6 +4,7 @@ import { getArchiveHostUrl } from "@/lib/archive-hosts";
 import { isCloud } from "@/lib/config";
 import { resolveArchiveHost } from "@/lib/host-routing";
 import { siteExtensions } from "@/lib/site-extensions";
+import { getSsoLoginUrl } from "@/lib/sso-rules";
 
 // No route can live under an underscore folder, so this always renders the not-found page with a 404.
 const NOT_FOUND_PATH = "/_not-on-this-server";
@@ -116,11 +117,15 @@ export async function proxy(request) {
 	}
 	if (PUBLIC_PATHS.some((pattern) => pattern.test(pathname))) return NextResponse.next();
 	if (hasSession) return NextResponse.next();
-	if (pathname === "/") return NextResponse.redirect(new URL("/signin", request.url));
-
 	if (pathname.startsWith("/api/")) {
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	}
+	// This fork's single sign-on (lib/sso.js): a signed-out visitor signs in at the owner's other app, which sends them
+	// back signed in. /signin is public above, so a refused pass lands there and is never sent round again.
+	const ssoLoginUrl = getSsoLoginUrl();
+	if (ssoLoginUrl) return NextResponse.redirect(ssoLoginUrl);
+	if (pathname === "/") return NextResponse.redirect(new URL("/signin", request.url));
+
 	const signin = new URL("/signin", request.url);
 	signin.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
 	return NextResponse.redirect(signin);

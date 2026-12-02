@@ -1,0 +1,35 @@
+# This fork
+
+A copy of [marclou/mailcheap](https://github.com/marclou/mailcheap) that one self-hosted server runs. It is public because the licence (AGPL-3.0-only) asks for the source of the code a server actually runs; the "Source code" link in the app's footer points here. Code only: no data, no settings, no secrets.
+
+Everything is MailCheap as upstream wrote it, except what this page lists. The differences are kept to few files so that upstream's updates merge.
+
+## What differs from upstream
+
+| What | Where | Why |
+|---|---|---|
+| SES tenant on an account's first domain | upstream pull request [#16](https://github.com/marclou/mailcheap/pull/16): `lib/email-provider/ses.js`, its tests | Without it the first domain on a self-hosted SES server fails. |
+| Single sign-on from the owner's other app | new `lib/sso.js`, `lib/sso-rules.js`, `tests/sso.test.mjs`; three lines in `lib/auth.js`; one block in `proxy.js`; `.env.example` | The owner signs in once, in the app this one sits beside. Off unless `SSO_SECRET` is set. |
+| Scheduled jobs and region | new `vercel.json` | The README's three cron routes (`/api/cron/hourly`, `/api/cron/postmaster`, `/api/cron/list-hygiene`), which Vercel only calls when a `vercel.json` lists them. |
+| Source link | `SOURCE_URL` in `lib/site.js` | Points at this fork. |
+
+## Single sign-on, in short
+
+1. A signed-out visitor to a page of the app is sent to `SSO_LOGIN_URL`, a page of the owner's other app (`proxy.js`).
+2. That app, once it knows the visitor is its owner, sends the browser to `/api/auth/sso/callback?token=<pass>`. The pass is a JWT it signs with `SSO_SECRET`: HS256, `aud` "mailcheap", `iss` "mailcheap-sso", `sub` "owner", a random `jti`, and a minute to live.
+3. `lib/sso.js` checks all of it, keeps the pass's id so it never works twice (collection `ssoPasses`, removed by a TTL index), and opens an ordinary Better Auth session for the first `ADMIN_EMAILS` address. The same hooks run as for an emailed code, so the allowlist still decides.
+4. Anything wrong lands on `/signin` with one message, where the emailed code still signs in. `/signin` is public, so a refused pass is never sent round again.
+
+The pass names no email address, so it can't sign in anyone but that admin. `SSO_SECRET` is its own secret: it is never `BETTER_AUTH_SECRET`, and the other app keeps it apart from its own session secret. No cookie is shared between the two apps.
+
+## Keeping up with upstream
+
+```bash
+git fetch upstream
+git merge upstream/main
+MONGOD_PATH=<path to mongod> npm test
+```
+
+When upstream merges #16, take theirs and drop the cherry-pick here.
+
+Upstream's tests are written on macOS and Linux. On Windows nine of them fail on file paths with backslashes, line endings and one timer, with or without this fork's changes; the rest pass.
