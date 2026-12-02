@@ -10,7 +10,7 @@ Everything is MailCheap as upstream wrote it, except what this page lists. The d
 |---|---|---|
 | SES tenant on an account's first domain | upstream pull request [#16](https://github.com/marclou/mailcheap/pull/16): `lib/email-provider/ses.js`, its tests | Without it the first domain on a self-hosted SES server fails. |
 | Single sign-on from the owner's other app | new `lib/sso.js`, `lib/sso-rules.js`, `tests/sso.test.mjs`; three lines in `lib/auth.js`; one block in `proxy.js`; `.env.example` | The owner signs in once, in the app this one sits beside. Off unless `SSO_SECRET` is set. |
-| Scheduled jobs and region | new `vercel.json` | The README's three cron routes (`/api/cron/hourly`, `/api/cron/postmaster`, `/api/cron/list-hygiene`), which Vercel only calls when a `vercel.json` lists them. |
+| Scheduled jobs and region | new `vercel.json` | The README's three cron routes (`/api/cron/hourly`, `/api/cron/postmaster`, `/api/cron/list-hygiene`), which Vercel only calls when a `vercel.json` lists them. It also names the framework, so a Vercel project made from the command line (preset "Other") still builds the app instead of serving `public/`. |
 | Source link | `SOURCE_URL` in `lib/site.js` | Points at this fork. |
 
 ## Single sign-on, in short
