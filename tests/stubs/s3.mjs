@@ -13,6 +13,7 @@ export function S3Client(config) {
 		async send(command) {
 			if (command.type === "delete") return deleteObjects(command.input);
 			if (command.type === "get") return getObject(command.input, config);
+			if (command.type === "list") return listObjects(command.input);
 			objects.push({ ...command.input, bytes: command.input.Body.length, config });
 			return { ETag: `"etag-${objects.length}"` };
 		},
@@ -52,4 +53,13 @@ export function DeleteObjectsCommand(input) {
 
 export function GetObjectCommand(input) {
 	return { type: "get", input };
+}
+
+function listObjects({ Bucket, Prefix = "" }) {
+	const Contents = objects.filter((object) => object.Bucket === Bucket && object.Key.startsWith(Prefix)).map(({ Key }) => ({ Key }));
+	return { Contents, IsTruncated: false };
+}
+
+export function ListObjectsV2Command(input) {
+	return { type: "list", input };
 }
