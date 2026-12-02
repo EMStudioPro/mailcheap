@@ -12,6 +12,7 @@ Everything is MailCheap as upstream wrote it, except what this page lists. The d
 | Single sign-on from the owner's other app | new `lib/sso.js`, `lib/sso-rules.js`, `tests/sso.test.mjs`; three lines in `lib/auth.js`; one block in `proxy.js`; `.env.example` | The owner signs in once, in the app this one sits beside. Off unless `SSO_SECRET` is set. |
 | Scheduled jobs and region | new `vercel.json` | The README's three cron routes (`/api/cron/hourly`, `/api/cron/postmaster`, `/api/cron/list-hygiene`), which Vercel only calls when a `vercel.json` lists them. It also names the framework, so a Vercel project made from the command line (preset "Other") still builds the app instead of serving `public/`. |
 | Source link | `SOURCE_URL` in `lib/site.js` | Points at this fork. |
+| The postal address is never a map link | `footerHtml` and one `<meta>` in `lib/render-email.js`; `tests/editor-footer.test.mjs` | Gmail links a street address in an email to a map. The footer writes the address as the text of an anchor with no `href`, which mail apps leave alone and which opens nothing, and the head asks Apple's mail apps not to detect addresses. |
 
 ## Single sign-on, in short
 
