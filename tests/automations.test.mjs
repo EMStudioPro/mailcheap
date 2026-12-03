@@ -266,6 +266,40 @@ describe("a person on their way", () => {
 	});
 });
 
+describe("wake-ups", () => {
+	test("go at the end of 10-minute slots: people due in one slot share its job, which never comes before their time", async () => {
+		const user = await customer("slots@example.com");
+		const automation = await createAutomation(user, { name: "Slots", steps: SERIES });
+		await turnOn(user, automation.id);
+		await m.Automation.updateOne({ accountId: user.accountId, _id: automation.id }, { $unset: { nextRunAt: 1 } });
+		const stored = await m.Automation.findOne({ accountId: user.accountId, _id: automation.id }).lean();
+		const jobsFrom = (from) => published.slice(from).filter(({ url, body }) => url.endsWith("/api/jobs/run-automation") && body?.automationId === automation.id);
+		const SLOT_MS = 10 * MINUTE_MS;
+		const now = new Date();
+		const slot = Math.ceil((now.getTime() + 2 * SLOT_MS) / SLOT_MS) * SLOT_MS;
+		const at = (ms) => new Date(slot + ms);
+
+		const jobs = published.length;
+		assert.equal(await m.automations.scheduleRun(stored, at(-7 * MINUTE_MS), now), true);
+		assert.deepEqual(
+			jobsFrom(jobs).map(({ notBefore }) => notBefore * 1000),
+			[slot],
+			"at the end of its slot, not before its time"
+		);
+		assert.equal(await m.automations.scheduleRun(stored, at(-9 * MINUTE_MS), now), false, "earlier, but in the same slot: it shares the job");
+		assert.equal(await m.automations.scheduleRun(stored, at(0), now), false, "the slot's own end");
+		assert.equal(await m.automations.scheduleRun(stored, at(2 * MINUTE_MS), now), false, "a later slot waits for this one's run");
+		assert.equal((await m.Automation.findOne({ accountId: user.accountId, _id: automation.id }).lean()).nextRunAt.getTime(), slot);
+
+		assert.equal(await m.automations.scheduleRun(stored, at(-12 * MINUTE_MS), now), true, "an earlier slot has its own job");
+		assert.deepEqual(
+			jobsFrom(jobs).map(({ notBefore }) => notBefore * 1000),
+			[slot, slot - SLOT_MS]
+		);
+		assert.equal(new Set(jobsFrom(jobs).map(({ deduplicationId }) => deduplicationId)).size, 2, "one job a slot");
+	});
+});
+
 describe("tags", () => {
 	test("one contact getting the tag starts it, joining with it too; tagging several at once never does", async () => {
 		const user = await customer("tags@example.com");
