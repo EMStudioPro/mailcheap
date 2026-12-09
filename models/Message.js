@@ -22,6 +22,8 @@ const messageSchema = new mongoose.Schema(
 		// An automation's email (models/Automation.js): the automation and its step.
 		automationId: { type: mongoose.Schema.Types.ObjectId, ref: "Automation" },
 		stepId: { type: mongoose.Schema.Types.ObjectId },
+		// Its step was a service notice when it was claimed: off the bulk lane and the two-a-day count.
+		notice: { type: Boolean },
 		newsletterId: { type: mongoose.Schema.Types.ObjectId, ref: "Newsletter", required: true },
 		contactId: { type: mongoose.Schema.Types.ObjectId, ref: "Contact" },
 		email: { type: String, required: true, lowercase: true, trim: true },

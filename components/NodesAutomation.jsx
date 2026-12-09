@@ -146,6 +146,7 @@ export const NodeEmail = memo(function NodeEmail({ data, selected, dragging }) {
 				<span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
 					<span className="truncate">
 						Email {number}
+						{step.notice && " · Service notice"}
 						{timing && ` · ${timing}`}
 					</span>
 					{waiting > 0 && <span className="shrink-0 tabular-nums">{formatNumber(waiting)} on the way</span>}

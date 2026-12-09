@@ -710,14 +710,15 @@ function toValues(automation) {
 	};
 }
 
-function toValueStep({ id, type, parentId, branch, amount, unit, subject, previewText, content, check, action }) {
+// notice: shown on an email, never sent back: a save says nothing about it, so the step keeps it (update_automation).
+function toValueStep({ id, type, parentId, branch, amount, unit, subject, previewText, content, notice, check, action }) {
 	const place = { id, type, parentId: parentId ?? null, branch: branch ?? null };
 	if (type === "wait") return { ...place, amount: amount ?? 1, unit: unit ?? "days" };
 	if (type === "condition") return { ...place, check: { type: check?.type ?? null, tag: check?.tag ?? "", segment: check?.segment?.id ?? null } };
 	if (type === "action") {
 		return { ...place, action: { type: action?.type ?? null, tag: action?.tag ?? "", field: action?.field ?? "", value: String(action?.value ?? "") } };
 	}
-	return { ...place, subject: subject ?? "", previewText: previewText ?? "", content: content ?? "" };
+	return { ...place, subject: subject ?? "", previewText: previewText ?? "", content: content ?? "", ...(notice && { notice: true }) };
 }
 
 function toInput({ name, trigger, steps }) {

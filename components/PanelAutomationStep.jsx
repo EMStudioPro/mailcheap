@@ -478,6 +478,11 @@ function EditEmail({ selection, automationId, onStepChange, onRemove, newsletter
 				</Notice>
 			)}
 			{!review && problem && <Notice>{problem}</Notice>}
+			{step.notice && (
+				<Note>
+					Service notice: unsubscribed and dormant contacts get this email too, and nothing after it. <LinkHelp article="automations" section="notices" />
+				</Note>
+			)}
 			{stats?.sent > 0 && (
 				<ListStats
 					items={[

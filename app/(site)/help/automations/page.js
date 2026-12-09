@@ -175,6 +175,24 @@ export default function AutomationsPage() {
 				of life, then leave the automation, so it keeps writing to the people who read it.
 			</p>
 
+			<h2 id="notices">Service notices</h2>
+			<p>
+				A service notice is an email about the person&apos;s own account, like a trial about to end or a payment that failed,
+				never marketing. An email marked as one goes to unsubscribed and dormant contacts too: a tag starts the automation for
+				them when its first email is a notice, they get that email, and their path ends there, so nothing else of the
+				automation reaches them. Only a tag you give them does that, from the dashboard, a full access key or a connected
+				app: a signups only key&apos;s tag never starts one, and neither does a click. Bounced and complained contacts never get one, and neither does an address your account or
+				MailCheap won&apos;t email.
+			</p>
+			<p>
+				A notice goes at its time whatever the rules above say: it isn&apos;t one of the {EMAILS_PER_PERSON_PER_DAY} automation
+				emails a day, it doesn&apos;t wait for a sign that they read, and it isn&apos;t a first send to a new contact. It keeps
+				the unsubscribe link every email has, and its footer says the email is about their account with you, not that
+				they subscribed. The mark is set from the API, with update_automation&apos;s{" "}
+				<code>notice</code> on an email, and the email shows it on the canvas. Use it only for what someone has to know:
+				a notice that sells is marketing to people who said no.
+			</p>
+
 			<h2 id="turning-on">Turning it on and off</h2>
 			<p>
 				Turn on starts it. If something needs fixing first, it says what and opens the step.
@@ -202,7 +220,8 @@ export default function AutomationsPage() {
 			</p>
 			<p>
 				People who unsubscribe, bounce, complain or become dormant leave every automation they&apos;re in, and unsubscribing from an
-				automation email unsubscribes them from your newsletter.
+				automation email unsubscribes them from your newsletter. Someone who unsubscribed or went dormant stays only where a{" "}
+				<Link href={getHelpHref("automations", "notices")}>service notice</Link> is their next email.
 			</p>
 
 			<h2 id="safety">Keeping it healthy</h2>

@@ -31,6 +31,8 @@ const stepSchema = new mongoose.Schema({
 	subject: { type: String },
 	previewText: { type: String },
 	html: { type: String },
+	// An email that goes to unsubscribed and dormant contacts too (lib/automation-rules.js isNotice).
+	notice: { type: Boolean },
 	check: {
 		type: { type: String, enum: CHECK_TYPES },
 		tag: { type: String, trim: true, lowercase: true },
@@ -47,7 +49,8 @@ const stepSchema = new mongoose.Schema({
 
 // A step taken out of the path, by its _id, with its counts: put back under that _id, as the canvas's undo does, it keeps
 // them.
-const removedStepSchema = new mongoose.Schema({ type: { type: String, enum: STEP_TYPES }, stats: stepStats });
+// notice: an email that was a service notice, so putting it back makes it one again.
+const removedStepSchema = new mongoose.Schema({ type: { type: String, enum: STEP_TYPES }, stats: stepStats, notice: { type: Boolean } });
 
 // A newsletter's automation (lib/automation-rules.js): who enters it, and its steps. Only people whose trigger happens
 // while it's on enter it, each once. Off, nobody new enters and the people in it wait where they are.

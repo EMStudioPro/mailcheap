@@ -45,7 +45,9 @@ export default function ContactsPage() {
 					<tr>
 						<td>Unsubscribed</td>
 						<td>
-							Unsubscribed, or you unsubscribed them. Back if they sign up again, or if you resubscribe them because they asked.
+							Unsubscribed, or you unsubscribed them, or added through the API for{" "}
+							<Link href={getHelpHref("automations", "notices")}>service notices</Link> only. Back if they sign up again, or if
+							you resubscribe them because they asked.
 						</td>
 					</tr>
 					<tr>

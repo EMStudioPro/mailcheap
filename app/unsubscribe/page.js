@@ -96,7 +96,8 @@ function getCopy(view, newsletterName) {
 		done: {
 			icon: MailCheck,
 			title: "You're unsubscribed",
-			description: `You won't receive emails from ${name} anymore.`,
+			// A service notice still reaches someone who unsubscribed (lib/automation-rules.js NOTICE_STATUSES), so this says so
+			description: `You won't receive emails from ${name} anymore, other than notices about an account you have with it.`,
 		},
 	}[view];
 }
