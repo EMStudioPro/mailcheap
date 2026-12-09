@@ -162,6 +162,14 @@ export default function NewslettersPage() {
 				alt="The welcome email page with its switch on, a note that saving turns off double opt-in, and the email in the editor."
 				caption="The welcome email"
 			/>
+			<p>
+				Turn on <strong>Send it as a personal email</strong> and it goes out like an email you write yourself: its words as plain
+				text, each link&apos;s address after its words, with no design, pictures or preview text, no open or click tracking, and no
+				unsubscribe footer or headers. Mailbox providers read it as a note from a person, which suits a welcome to someone who
+				just signed up, all the more from a sending domain they don&apos;t know yet. Its opens and clicks aren&apos;t counted, so its
+				links carry their UTM tags for your website&apos;s analytics instead. Your issues and automation emails keep their
+				unsubscribe link and footer.
+			</p>
 			{isCloud() && (
 				<p>
 					Welcome emails count toward your plan&apos;s emails. Once the month&apos;s emails are used up, they pause until your emails

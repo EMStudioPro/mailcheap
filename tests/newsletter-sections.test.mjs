@@ -99,6 +99,14 @@ test("a section's page sends its own fields only, so saving it leaves the other 
 	}
 });
 
+test("the welcome page sends its personal switch with the email: off unless it's on", () => {
+	const form = fullForm("welcome");
+	assert.equal(readSettingsForm(form).welcome.personal, false);
+	form.set("welcomePersonal", "on");
+	assert.deepEqual(readSettingsForm(form).welcome, { enabled: true, personal: true, subject: "Welcome", previewText: "", format: "rich", content: "<p>Hi</p>" });
+	assert.deepEqual(readSettingsForm(fullForm("signups")).welcome, { enabled: false }, "double opt-in leaves it as it was");
+});
+
 test("double opt-in turned on turns the welcome email off in the same save, and the reverse", () => {
 	assert.deepEqual(readSettingsForm(fullForm("signups")).welcome, { enabled: false });
 	assert.equal(readSettingsForm(fullForm("welcome")).requireConfirmation, false);
@@ -137,7 +145,7 @@ test("a collapsed email section sends nothing of it, so what it saved stays", ()
 	assert.deepEqual(readSettingsForm(cleanupOff), { cleanup: { enabled: false, issues: 8, days: null } }, "the last-chance email shows while the cleanup is on");
 
 	assert.deepEqual(readSettingsForm(fullForm("welcome")), {
-		welcome: { enabled: true, subject: "Welcome", previewText: "", format: "rich", content: "<p>Hi</p>" },
+		welcome: { enabled: true, personal: false, subject: "Welcome", previewText: "", format: "rich", content: "<p>Hi</p>" },
 		requireConfirmation: false,
 	});
 });
@@ -146,7 +154,14 @@ test("an email the editor never changed comes back in the Markdown it was saved 
 	const untouched = fullForm("welcome");
 	untouched.set("welcomeFormat", "markdown");
 	untouched.set("welcomeContent", "Thanks for joining.");
-	assert.deepEqual(readSettingsForm(untouched).welcome, { enabled: true, subject: "Welcome", previewText: "", format: "markdown", content: "Thanks for joining." });
+	assert.deepEqual(readSettingsForm(untouched).welcome, {
+		enabled: true,
+		personal: false,
+		subject: "Welcome",
+		previewText: "",
+		format: "markdown",
+		content: "Thanks for joining.",
+	});
 	untouched.delete("welcomeFormat");
 	assert.equal(readSettingsForm(untouched).welcome.format, "markdown");
 });

@@ -106,13 +106,19 @@ test("newsletter changes land on the saved settings, and the shared address foll
 		welcome: { enabled: true, subject: "Hi", markdown: "Hello" },
 	});
 	const merged = mergeNewsletterSettings(saved, { slug: "letters", welcome: { subject: "Welcome" } });
-	assert.deepEqual(merged.welcome, { enabled: true, subject: "Welcome", previewText: "", format: "markdown", markdown: "Hello", html: "" });
+	assert.deepEqual(merged.welcome, { enabled: true, personal: false, subject: "Welcome", previewText: "", format: "markdown", markdown: "Hello", html: "" });
 	assert.equal(applySharedAddress(merged, "mailcheapmail.com").fromEmail, "hello@letters.mailcheapmail.com");
 	assert.equal(applySharedAddress({ ...merged, fromEmail: "hello@weekly.mailcheapmail.com" }, "mailcheapmail.com").fromEmail, "hello@letters.mailcheapmail.com");
 	assert.equal(applySharedAddress({ ...merged, fromEmail: "hi@own.dev" }, "mailcheapmail.com").fromEmail, "hi@own.dev");
 	assert.equal(getNewsletterProblem(applySharedAddress(merged, "mailcheapmail.com")), null);
 	assert.equal(getNewsletterProblem({ ...merged, cleanup: { issues: 1 } }), "Ignored issues should be a whole number from 2 to 100");
 	assert.equal(getNewsletterProblem({ ...merged, socialLinks: ["http://x.com/me"] }), "http://x.com/me is not an https:// link");
+	// A personal welcome goes out as its words alone: a picture by itself is no email.
+	const personal = { ...merged.welcome, personal: true };
+	assert.equal(getNewsletterProblem({ ...merged, welcome: personal }), null);
+	const pictureOnly = { ...personal, format: "rich", markdown: "", html: '<p><img src="https://cdn.example.com/hello.png" alt=""></p>' };
+	assert.equal(getNewsletterProblem({ ...merged, welcome: pictureOnly }), "A personal welcome email needs words: its pictures don't go out");
+	assert.equal(getNewsletterProblem({ ...merged, welcome: { ...pictureOnly, enabled: false } }), null, "only while it's on");
 });
 
 test("a slug can't be a subdomain MailCheap uses or keeps", () => {

@@ -135,6 +135,8 @@ const newsletterSchema = new mongoose.Schema(
 		// they were before it and as the API takes them.
 		welcome: {
 			enabled: { type: Boolean, default: false },
+			// Sent as a person's own email: plain text, untracked, without the footer (lib/sending-rules.js buildPersonalEmail).
+			personal: { type: Boolean, default: false },
 			subject: { type: String, trim: true },
 			previewText: { type: String, trim: true },
 			format: { type: String, enum: ["markdown", "rich"] },

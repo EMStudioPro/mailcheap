@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { CONFIRM_URL_PLACEHOLDER, KEEP_URL_PLACEHOLDER } from "@/lib/action-links";
 import { toPreviewFrame } from "@/lib/email-preview";
 import { toEditorHtml, toEmailContent } from "@/lib/newsletter-emails";
-import { isHtmlDocument, renderEmail } from "@/lib/render-email";
+import { isHtmlDocument, personalPreviewHtml, renderEmail, renderPersonalEmail } from "@/lib/render-email";
 
 // One of the newsletter's own emails on its settings page (components/FormNewsletter.jsx): its subject and preview text,
 // its body in the campaign editor, without sections, and a preview of it as readers get it. The form sends its body in
@@ -19,7 +19,8 @@ import { isHtmlDocument, renderEmail } from "@/lib/render-email";
 // action: { href, label, buttonText, missing }, the link MailCheap fills in for each reader, which the email's button
 // keeps, and what to say while it has none. previewNewsletter: its name, postal address and theme, for the preview.
 // note: on the left under the editor, like a way back to the built-in email; children: buttons before Preview. The
-// editor opens on the email as it is when this mounts: a key starts it over.
+// editor opens on the email as it is when this mounts: a key starts it over. isPersonal: it goes out as a person's
+// own email (the welcome's option), so the preview shows its plain text.
 export default function EditorEmail({
 	name,
 	email,
@@ -30,6 +31,7 @@ export default function EditorEmail({
 	contactFields,
 	action = null,
 	isSubjectRequired = false,
+	isPersonal = false,
 	note = null,
 	children,
 }) {
@@ -51,9 +53,10 @@ export default function EditorEmail({
 		const content = isHtml
 			? { format: isHtmlDocument(email.content) ? "html" : "rich", subject: email.subject.trim(), previewText: email.previewText.trim(), html: email.content }
 			: toEmailContent(email);
+		if (isPersonal) return personalPreviewHtml(renderPersonalEmail(content).text);
 		const { html } = renderEmail({ ...content, newsletter: previewNewsletter, isConfirmation });
 		return toPreviewFrame(html).replaceAll(CONFIRM_URL_PLACEHOLDER, "#").replaceAll(KEEP_URL_PLACEHOLDER, "#");
-	}, [isPreviewOpen, isHtml, email, previewNewsletter, action]);
+	}, [isPreviewOpen, isHtml, isPersonal, email, previewNewsletter, action]);
 
 	function addButton() {
 		editorRef.current?.append({ type: "button", attrs: { href: action.href }, content: [{ type: "text", text: action.buttonText }] });

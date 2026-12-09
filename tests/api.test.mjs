@@ -542,6 +542,41 @@ describe("contacts", () => {
 		assert.equal((await api(user.key, "GET", "/campaigns")).headers.get("access-control-allow-origin"), null);
 	});
 
+	test("a personal welcome email goes out as plain text, without tracking, the footer or the unsubscribe headers", async () => {
+		const user = await customer("personal-welcome@example.com");
+		const path = `/newsletters/${user.slug}`;
+		const content = '<p>Hi {{first_name|there}},</p>\r\n<p>Start <a href="https://example.org/start">here</a>.</p>\r\n<p>Just reply.</p>';
+		const saved = await api(user.key, "PATCH", path, { welcome: { enabled: true, personal: true, subject: "Hey {{first_name|there}}", format: "rich", content } });
+		assert.equal(saved.status, 200);
+		assert.equal(saved.body.welcome.personal, true);
+		assert.equal((await api(user.key, "PATCH", path, { welcome: { subject: "Hey {{first_name|there}}!" } })).body.welcome.personal, true, "kept by other changes");
+
+		const before = sesEmails.length;
+		assert.equal((await api(user.signupsKey, "POST", "/contacts", { email: "warm@example.org", firstName: "Ana" })).status, 201);
+		await flushAfter();
+		assert.equal(sesEmails.length - before, 1);
+		const email = sesEmails.at(-1);
+		assert.equal(email.subject, "Hey Ana!");
+		assert.equal(email.html, null);
+		assert.equal(
+			email.text,
+			`Hi Ana,\n\nStart here (https://example.org/start?utm_source=${user.slug}&utm_medium=email&utm_campaign=hey-there).\n\nJust reply.`
+		);
+		assert.deepEqual(Object.keys(email.headers), ["Feedback-ID"], "no List-Unsubscribe");
+		assert.equal(/unsubscribe|1 Main St|\/c\/|\/o\//i.test(email.text), false, "no footer, no tracked link or pixel");
+
+		const tested = await api(user.key, "POST", `/newsletters/${user.newsletterId}/welcome-test`, {});
+		assert.equal(tested.status, 200);
+		assert.match(sesEmails.at(-1).subject, /^\[Test\] Hey \S+!$/);
+		assert.equal(sesEmails.at(-1).html, null, "its test is the email as it goes out");
+
+		await api(user.key, "PATCH", path, { welcome: { personal: false } });
+		await api(user.signupsKey, "POST", "/contacts", { email: "warm2@example.org", firstName: "Bea" });
+		await flushAfter();
+		assert.match(sesEmails.at(-1).html, /<html/i, "off, the welcome is the designed email again");
+		assert.ok(sesEmails.at(-1).headers["List-Unsubscribe"]);
+	});
+
 	test("the dashboard's Add contact takes the user's word that the person agreed: active at once, no confirmation email", async () => {
 		const user = await customer("signups-dashboard@example.com");
 		await api(user.key, "PATCH", `/newsletters/${user.slug}`, { welcome: { enabled: true, subject: "Welcome", markdown: "Thanks." } });
@@ -651,6 +686,7 @@ describe("newsletters and images", () => {
 		const updated = await api(user.key, "PATCH", `/newsletters/${user.newsletterId}`, { welcome: { subject: "Hello there" }, replyTo: "Me@Example.org" });
 		assert.deepEqual(updated.body.welcome, {
 			enabled: true,
+			personal: false,
 			subject: "Hello there",
 			previewText: "",
 			format: "markdown",

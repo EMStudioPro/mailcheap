@@ -417,10 +417,12 @@ function SectionSignups({ draft, setDraft, set, newsletter, sender, previewNewsl
 }
 
 // Its switch works while signups confirm too: turned on, it says that saving turns double opt-in off (readSettingsForm
-// sends both). Switched on empty, it starts from the newsletter's name and description.
+// sends both). Switched on empty, it starts from the newsletter's name and description. The second switch sends it as a
+// person's own email (lib/sending-rules.js buildPersonalEmail), and its preview shows that.
 function SectionWelcome({
 	draft,
 	setDraft,
+	set,
 	newsletter,
 	sender,
 	previewNewsletter,
@@ -437,7 +439,7 @@ function SectionWelcome({
 	const [isTestOpen, setIsTestOpen] = useState(false);
 	const testButtonRef = useRef(null);
 	const [version, setVersion] = useState(0);
-	const { isWelcomeEnabled, welcome } = draft;
+	const { isWelcomeEnabled, isWelcomePersonal, welcome } = draft;
 	const isConfirmationOn = Boolean(newsletter.requireConfirmation);
 	const changeWelcome = useCallback((changes) => setDraft((current) => ({ ...current, welcome: { ...current.welcome, ...changes } })), [setDraft]);
 
@@ -453,64 +455,86 @@ function SectionWelcome({
 	}
 
 	return (
-		<Section
-			title="Send to new subscribers"
-			stagger={1}
-			action={<Switch name="welcomeEnabled" checked={isWelcomeEnabled} onCheckedChange={switchWelcome} aria-label="Welcome email" />}
-		>
-			<p className="px-4 py-3 text-sm text-pretty text-muted-foreground">
-				{isConfirmationOn && !isWelcomeEnabled
-					? "Double opt-in is on, so new subscribers get the confirmation email instead. Turning this on turns double opt-in off."
-					: "Each new subscriber gets it when they join."}
-				{isCloud && " Welcome emails count toward your plan's monthly emails."}
-			</p>
-			{isConfirmationOn && isWelcomeEnabled && (
-				<NoticeSection>Saving turns off double opt-in: new subscribers join right away, without confirming their address.</NoticeSection>
-			)}
-			{isWelcomeEnabled && <NoticePlanFirst hasEmail />}
-			{welcomePause && isWelcomeEnabled && <NoticeWelcomePaused {...welcomePause} className="px-4 py-3" />}
-			{review && isWelcomeEnabled && <NoticeReview review={review} instead="new subscribers don't get it" />}
-			<EditorEmail
-				key={`${discardCount}-${version}`}
-				name="welcome"
-				email={welcome}
-				onChange={changeWelcome}
-				newsletter={newsletter}
-				previewNewsletter={previewNewsletter}
-				sender={sender}
-				contactFields={contactFields}
-				note={
-					<p className="text-xs wrap-anywhere text-muted-foreground">
-						{isSendingEnabled || !hasPlan ? `Sends the saved version to ${describeTestRecipients(testRecipients)}` : "Sending is off"}
-					</p>
+		<>
+			<Section
+				title="Send to new subscribers"
+				stagger={1}
+				action={<Switch name="welcomeEnabled" checked={isWelcomeEnabled} onCheckedChange={switchWelcome} aria-label="Welcome email" />}
+			>
+				<p className="px-4 py-3 text-sm text-pretty text-muted-foreground">
+					{isConfirmationOn && !isWelcomeEnabled
+						? "Double opt-in is on, so new subscribers get the confirmation email instead. Turning this on turns double opt-in off."
+						: "Each new subscriber gets it when they join."}
+					{isCloud && " Welcome emails count toward your plan's monthly emails."}
+				</p>
+				{isConfirmationOn && isWelcomeEnabled && (
+					<NoticeSection>Saving turns off double opt-in: new subscribers join right away, without confirming their address.</NoticeSection>
+				)}
+				{isWelcomeEnabled && <NoticePlanFirst hasEmail />}
+				{welcomePause && isWelcomeEnabled && <NoticeWelcomePaused {...welcomePause} className="px-4 py-3" />}
+				{review && isWelcomeEnabled && <NoticeReview review={review} instead="new subscribers don't get it" />}
+				<EditorEmail
+					key={`${discardCount}-${version}`}
+					name="welcome"
+					email={welcome}
+					isPersonal={isWelcomePersonal}
+					onChange={changeWelcome}
+					newsletter={newsletter}
+					previewNewsletter={previewNewsletter}
+					sender={sender}
+					contactFields={contactFields}
+					note={
+						<p className="text-xs wrap-anywhere text-muted-foreground">
+							{isSendingEnabled || !hasPlan ? `Sends the saved version to ${describeTestRecipients(testRecipients)}` : "Sending is off"}
+						</p>
+					}
+				>
+					<Button
+						ref={testButtonRef}
+						type="button"
+						variant="outline"
+						size="sm"
+						onClick={openTest}
+						disabled={hasPlan && !isSendingEnabled}
+					>
+						<FlaskConical />
+						Send test
+					</Button>
+				</EditorEmail>
+				<DialogSendTest
+					isOpen={isTestOpen}
+					onOpenChange={setIsTestOpen}
+					onCloseAutoFocus={(event) => {
+						event.preventDefault();
+						testButtonRef.current?.focus();
+					}}
+					newsletterId={newsletter._id}
+					defaultRecipients={testRecipients}
+					description="Sends the saved welcome email, with [Test] before its subject."
+					contactHint="The welcome email as this contact would get it, with their first name and fields."
+					onSend={(values) => sendWelcomeTest(newsletter._id, values)}
+				/>
+			</Section>
+			<Section
+				title="Send it as a personal email"
+				stagger={2}
+				action={
+					<Switch
+						name="welcomePersonal"
+						checked={isWelcomePersonal}
+						onCheckedChange={(isChecked) => set("isWelcomePersonal", isChecked)}
+						aria-label="Personal email"
+					/>
 				}
 			>
-				<Button
-					ref={testButtonRef}
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={openTest}
-					disabled={hasPlan && !isSendingEnabled}
-				>
-					<FlaskConical />
-					Send test
-				</Button>
-			</EditorEmail>
-			<DialogSendTest
-				isOpen={isTestOpen}
-				onOpenChange={setIsTestOpen}
-				onCloseAutoFocus={(event) => {
-					event.preventDefault();
-					testButtonRef.current?.focus();
-				}}
-				newsletterId={newsletter._id}
-				defaultRecipients={testRecipients}
-				description="Sends the saved welcome email, with [Test] before its subject."
-				contactHint="The welcome email as this contact would get it, with their first name and fields."
-				onSend={(values) => sendWelcomeTest(newsletter._id, values)}
-			/>
-		</Section>
+				<p className="px-4 py-3 text-sm text-pretty text-muted-foreground">
+					It goes out like an email you write yourself: its words as plain text, each link&apos;s address after its words.
+					No design, pictures or preview text, no open or click tracking, and no unsubscribe footer, which mark an email
+					as a newsletter&apos;s. Mailbox providers read it as a note from a person, which suits a welcome from a sender
+					they don&apos;t know yet. Your issues and automation emails keep their footer.
+				</p>
+			</Section>
+		</>
 	);
 }
 

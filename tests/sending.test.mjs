@@ -197,6 +197,29 @@ test("welcome content needs the toggle, a subject, and content", () => {
 	assert.equal(getWelcomeContent({ welcome: { ...welcome, previewText: " Reply hi " } }).previewText, "Reply hi");
 });
 
+test("a personal welcome is its words as plain text: no design, tracking, footer or unsubscribe headers", () => {
+	const html =
+		'<p>Hey {{first_name|there}},</p>\r\n<p>Thanks for joining.</p>\r\n<div data-button=""><a href="https://app.example.org/start">Get started</a></div>\r\n<p>Reply any time.</p>';
+	const welcome = { enabled: true, personal: true, subject: "Hey {{first_name|there}}, welcome!", format: "rich", html };
+	const content = getWelcomeContent({ welcome });
+	assert.equal(content.personal, true);
+	assert.equal(getWelcomeContent({ welcome: { ...welcome, personal: false } }).personal, undefined);
+
+	const email = buildRecipientEmail({ campaign: content, newsletter: { ...newsletter, slug: "notes" }, contact: { ...contact, firstName: "Ana" }, messageId: contact._id });
+	const utm = "utm_source=notes&utm_medium=email&utm_campaign=hey-there-welcome";
+	assert.equal(email.subject, "Hey Ana, welcome!");
+	assert.equal(email.html, null);
+	assert.equal(email.text, `Hey Ana,\n\nThanks for joining.\n\nGet started (https://app.example.org/start?${utm})\n\nReply any time.`);
+	assert.deepEqual(email.headers, {});
+	assert.equal(email.bytes, Buffer.byteLength(email.text));
+	assert.equal(getSendProblem({ campaign: content, newsletter }), null);
+
+	// The designed email's text part reads its line ends the same way: one empty line between paragraphs.
+	const designed = buildRecipientEmail({ campaign: { ...content, personal: false }, newsletter, contact });
+	assert.match(designed.text, /^Hey there,\n\nThanks for joining\.\n\n/);
+	assert.equal(designed.text.includes("\r"), false);
+});
+
 test("chunk splits ids into send batches", () => {
 	assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
 	assert.deepEqual(chunk([], 50), []);
