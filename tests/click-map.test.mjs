@@ -43,6 +43,13 @@ test("links whose clicks never count get no key", () => {
 	assert.equal(withLinkKeys(html), html);
 });
 
+test("a link whose words are its address gets no key: it goes out untracked", () => {
+	const html = '<p><a href="https://example.com/story">The story</a> <a href="https://www.example.com/">www.example.com</a></p>';
+	assert.deepEqual(markedKeys(withLinkKeys(html)), [getLinkKey(normalizeLink("https://example.com/story"))]);
+	const tracked = addTracking(html, { baseUrl: "http://localhost:3000", messageId: "66f1a2b3c4d5e6f7a8b9c0d1" });
+	assert.ok(tracked.includes('<a href="https://www.example.com/">www.example.com</a>'));
+});
+
 const COUNT = { width: 100, height: 24 };
 const box = (left, top, width = 40, height = 20) => ({ left, top, width, height });
 const isApart = (a, b) => a.left + a.width <= b.left || b.left + b.width <= a.left || a.top + a.height <= b.top || b.top + b.height <= a.top;

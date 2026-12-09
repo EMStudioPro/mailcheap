@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { formatLinkUrl, getLinkKey, getLinkLabels, isSystemLink, normalizeLink } from "../lib/link-stats.js";
-import { getClickUrl, readClickToken } from "../lib/tracking.js";
+import { getClickUrl, getOpenUrl, readClickToken } from "../lib/tracking.js";
 import { activate, addAuthor, as, catchRedirect, form, jsonRequest, signIn, startTestApp } from "./helpers/app.mjs";
 import { flushAfter } from "./stubs/next-server.mjs";
 import { published } from "./stubs/qstash.mjs";
@@ -95,6 +95,7 @@ describe("clicks per link", () => {
 			contacts: await import("../app/(app)/contacts/actions.js"),
 			sendBatchRoute: await import("../app/api/jobs/send-batch/route.js"),
 			clickRoute: await import("../app/c/[token]/route.js"),
+			openRoute: await import("../app/o/[token]/route.js"),
 			actions: (await import("../lib/actions/campaigns.js")).campaignActions,
 			findCampaignLinks: (await import("../lib/campaign-links.js")).findCampaignLinks,
 			CampaignReport: (await import("../components/CampaignReport.jsx")).default,
@@ -326,5 +327,94 @@ describe("clicks per link", () => {
 		assert.equal(partial.linksComplete, false);
 		assert.ok(partial.linksCountedSince, "counted since its first counted click");
 		assert.equal(await m.CampaignLink.countDocuments({ accountId: user.accountId }), 1, "the welcome email and the unsubscribe link aren't counted");
+	});
+
+	// The agents this server's own emails measured (lib/tracking.js classifyFetch).
+	const AGENTS = {
+		imageProxy: "Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)",
+		applePrivacy: "Mozilla/5.0",
+		gmailPrefetch:
+			"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/42.0.2311.135 Safari/537.36 Edge/12.246",
+		schoolScanner: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+	};
+
+	test("opens and clicks count people: a scanner, Gmail's prefetch and a link checker count for nothing, and only move the reader's last dates", async () => {
+		const user = await customer("machines@example.com", 6);
+		const story = "https://example.com/story";
+		const { id } = await sendIssue(user, `<p><a href="${story}">The story</a></p>`);
+		const campaign = await m.Campaign.findOne({ accountId: user.accountId, _id: id }).lean();
+		const messages = await m.Message.find({ accountId: user.accountId, campaignId: id }).sort({ email: 1 }).lean();
+		const [scanned, proxied, apple, prefetched, checked] = messages;
+		const arrived = (message, ago) => m.Message.updateOne({ accountId: user.accountId, _id: message._id }, { $set: { deliveredAt: new Date(Date.now() - ago) } });
+		const load = (message) => m.Message.findOne({ accountId: user.accountId, _id: message._id }).lean();
+		const contactOf = (message) => m.Contact.findOne({ accountId: user.accountId, _id: message.contactId }).lean();
+		async function pixel(message, userAgent, method = "GET") {
+			const url = getOpenUrl("http://localhost:3000", message._id);
+			const request = new Request(url, { method, headers: { "user-agent": userAgent } });
+			const response = await m.openRoute[method](request, { params: Promise.resolve({ token: url.split("/").at(-1) }) });
+			await flushAfter();
+			return response;
+		}
+		const storyToken = (message) => getClickUrl("http://localhost:3000", message._id, tagged(user, campaign, story)).split("/").at(-1);
+
+		await arrived(scanned, 5_000);
+		await pixel(scanned, AGENTS.schoolScanner);
+		let message = await load(scanned);
+		assert.ok(!message.openedAt && message.scannedAt, "a school's scanner loads the pictures as the email arrives: no open");
+		let contact = await contactOf(scanned);
+		assert.ok(contact.lastOpenAt, "the reader's last open still moves, as before");
+		assert.equal(contact.stats?.opens ?? 0, 0);
+		await arrived(scanned, 5 * 60_000);
+		await click(storyToken(scanned));
+		message = await load(scanned);
+		assert.ok(!message.clickedAt && !message.openedAt, "and comes back for the links minutes later, from an up-to-date Chrome");
+		assert.equal(await m.CampaignLink.countDocuments({ accountId: user.accountId, campaignId: id }), 0);
+		assert.ok((await contactOf(scanned)).lastClickAt);
+		await arrived(scanned, 11 * 60_000);
+		await click(storyToken(scanned));
+		message = await load(scanned);
+		assert.ok(message.clickedAt && message.openedAt, "ten minutes after it arrived, a click is its reader's");
+		assert.equal(message.openedBy, "person");
+
+		await pixel(proxied, AGENTS.imageProxy);
+		message = await load(proxied);
+		assert.ok(message.openedAt && !message.scannedAt);
+		assert.equal(message.openedBy, "person", "Gmail's image proxy loads the pictures of an email its reader opened");
+		assert.equal((await contactOf(proxied)).stats.opens, 1);
+		await pixel(apple, AGENTS.applePrivacy);
+		assert.equal((await load(apple)).openedBy, "apple-privacy", "Apple's Mail Privacy Protection stands for the read it hides");
+
+		await arrived(prefetched, 1_000);
+		await pixel(prefetched, AGENTS.gmailPrefetch);
+		message = await load(prefetched);
+		assert.ok(!message.openedAt && !message.scannedAt, "Gmail loads the pictures of mail as it arrives, Spam included: no read, and no scanner");
+		assert.ok((await contactOf(prefetched)).lastOpenAt);
+		await arrived(prefetched, 5 * 60_000);
+		await click(storyToken(prefetched));
+		assert.ok((await load(prefetched)).clickedAt, "so its reader's click minutes later counts");
+
+		const head = await pixel(checked, AGENTS.imageProxy, "HEAD");
+		assert.deepEqual([head.status, head.headers.get("content-type"), await head.text()], [200, "image/gif", ""]);
+		message = await load(checked);
+		assert.ok(!message.openedAt && message.scannedAt, "a link checker's HEAD on the pixel is no open");
+
+		const fresh = await m.Campaign.findOne({ accountId: user.accountId, _id: id }).lean();
+		assert.deepEqual([fresh.stats.opened, fresh.stats.clicked], [4, 2], "the image proxy's, Apple's and the two readers' who clicked");
+		const links = await m.CampaignLink.find({ accountId: user.accountId, campaignId: id }).lean();
+		assert.deepEqual(links.map(({ clicks, clickers }) => [clicks, clickers]), [[2, 2]]);
+	});
+
+	test("a link whose words are its address goes out as written, with its UTM parameters, and isn't counted", async () => {
+		const user = await customer("addresslink@example.com", 1);
+		const { id, emails } = await sendIssue(
+			user,
+			`<p><a href="https://example.com/story">The story</a></p><p>Milo<br><a href="https://www.example.com"><span>www.example.com</span></a></p>`
+		);
+		const campaign = await m.Campaign.findOne({ accountId: user.accountId, _id: id }).lean();
+		const [email] = emails;
+		const tracked = [...trackedLinks(email).keys()].filter((url) => url.includes("example.com"));
+		assert.deepEqual(tracked, [tagged(user, campaign, "https://example.com/story")], "the story is tracked, the address isn't");
+		const direct = `https://www.example.com?utm_source=${user.slug}&amp;utm_medium=email&amp;utm_campaign=${campaign.archiveSlug}`;
+		assert.ok(email.html.includes(`href="${direct}"`), "it leads where it says, with the issue's UTM parameters");
 	});
 });

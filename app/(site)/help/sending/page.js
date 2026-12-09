@@ -356,8 +356,11 @@ export default function SendingPage() {
 				there. Each sent campaign&apos;s page shows at the top how many emails were delivered, opened and clicked, and how many bounced or
 				led to an unsubscribe. It counts the list cleanup&apos;s last-chance emails apart. Bounced only counts hard bounces, like an
 				address that doesn&apos;t exist: an email still on its way, or that an inbox refused for another reason, like a full
-				mailbox, shows under Delivered as not delivered. An open counts when an email&apos;s images load, which some inboxes, like
-				Gmail, do as it arrives.
+				mailbox, shows under Delivered as not delivered. An open counts when a reader&apos;s inbox loads an email&apos;s images, and
+				when Apple Mail loads them by itself to protect its reader&apos;s privacy, which hides the read that follows. Gmail loading
+				the images of every email as it arrives, Spam included, isn&apos;t an open, and neither are the security scanners some
+				schools and companies run on their mail, which load an email&apos;s images and open its links within minutes of its
+				arrival. Those still count as the contact&apos;s latest activity, which list cleanup and automations read.
 			</p>
 			<p>
 				As an issue goes out, and for {formatCount(REFRESH_HOURS, "hour")} after, its page updates its numbers on its own every{" "}
@@ -395,7 +398,8 @@ export default function SendingPage() {
 				Links lists the links readers clicked, each with its website&apos;s icon, most clicked first: how many contacts clicked
 				each one, every click, and each link&apos;s share of the contacts who clicked a link. A link counts once
 				whatever its tracking parameters, like utm_source. The unsubscribe link doesn&apos;t count, and neither do link scanners,
-				the security checks that open every link as an email arrives. An issue
+				the security checks that open every link as an email arrives or minutes later. A link whose words are its own address,
+				like www.example.com, goes out as written, so its reader sees where it leads, and isn&apos;t counted. An issue
 				sent before clicks were counted per link only has the clicks since then. The API and AI assistants get the same numbers,
 				the comparison, the hours and the page&apos;s views day by day included, in the campaign&apos;s report.
 			</p>
@@ -449,8 +453,8 @@ export default function SendingPage() {
 				caption="Who opened and clicked"
 			/>
 			<p>
-				Opens there count the same way, when an email&apos;s images load, which Gmail and some other inboxes do as it arrives. Link
-				scanners&apos; visits don&apos;t count as clicks. The API and AI assistants list recipients the same way.
+				Opens and clicks there count the same way: a reader&apos;s, not Gmail&apos;s loading as an email arrives or a security
+				scanner&apos;s. The API and AI assistants list recipients the same way.
 			</p>
 		</ArticleHelp>
 	);

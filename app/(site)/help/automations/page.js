@@ -97,7 +97,7 @@ export default function AutomationsPage() {
 				</li>
 				<li>
 					<strong>Clicks a link in an issue:</strong> any link, or only links that start with the one you give, like a guide or a
-					product page. Clicks from link checkers that open every link don&apos;t count.
+					product page. Clicks from link checkers and security scanners, which open every link, don&apos;t count.
 				</li>
 				<li>
 					<strong>Is added to it:</strong> you add someone from their page on <LinkApp href="/contacts">Contacts</LinkApp>, in About,
@@ -118,7 +118,8 @@ export default function AutomationsPage() {
 			<ul>
 				<li>
 					<strong>Opened the email before</strong>, or <strong>clicked in the email before</strong>: the email right before it on
-					their path. Put a wait between them, like 2 days, to give people time to read it.
+					their path, opened or clicked by its reader, as a campaign&apos;s report counts them, not by a security scanner. Put a
+					wait between them, like 2 days, to give people time to read it.
 				</li>
 				<li>
 					<strong>Has a tag</strong>, picked from your tags.

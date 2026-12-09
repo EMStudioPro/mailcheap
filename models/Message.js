@@ -42,7 +42,11 @@ const messageSchema = new mongoose.Schema(
 		sentAt: Date,
 		deliveredAt: Date,
 		openedAt: Date,
+		// Who the first open was (lib/tracking.js classifyFetch): "person" or "apple-privacy". A machine's isn't an open.
+		openedBy: { type: String },
 		clickedAt: Date,
+		// A scanner first loaded its pixel or one of its links: the clicks in its first minutes are a machine's too.
+		scannedAt: Date,
 		// The links its reader clicked, by lib/link-stats.js key, so each counts them once (models/CampaignLink.js).
 		clickedLinks: { type: [String], default: undefined },
 		bouncedAt: Date,

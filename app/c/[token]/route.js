@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { isBlocked } from "@/lib/account-state";
 import { readCountry } from "@/lib/countries";
-import { fillTrackedLink, findTrackedMessage, recordEngagement } from "@/lib/email-events";
+import { fillTrackedLink, findTrackedMessage, recordEngagement, recordScan } from "@/lib/email-events";
 import { escapeHtml } from "@/lib/render-email";
 import { readClickToken } from "@/lib/tracking";
 
@@ -66,11 +66,14 @@ export async function GET(request, { params }) {
 	return redirectTo(await fillTrackedLink(link.url, message));
 }
 
-// Link checkers often send HEAD first: same answer, never counted as a click.
+// Link checkers often send HEAD first: same answer, never counted as a click. It marks the message as one a scanner
+// touched (lib/email-events.js recordScan), so the clicks that follow in its first minutes don't count either.
 export async function HEAD(_request, { params }) {
 	const link = readClickToken((await params).token);
 	if (!link) return new Response(null, { status: 404 });
 	if (!link.isSigned) return new Response(null, { status: 200 });
 	const message = await findLinkMessage(link.messageId);
-	return isBlocked(message?.account) ? new Response(null, DISABLED) : redirectTo(await fillTrackedLink(link.url, message));
+	if (isBlocked(message?.account)) return new Response(null, DISABLED);
+	after(() => recordScan({ message, type: "Click" }).catch((error) => console.error("[tracking] Scan not recorded:", error)));
+	return redirectTo(await fillTrackedLink(link.url, message));
 }

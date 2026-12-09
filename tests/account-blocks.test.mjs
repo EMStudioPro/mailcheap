@@ -151,6 +151,7 @@ function assertError(response, status, code) {
 }
 
 const BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36";
+const IMAGE_PROXY = "Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)";
 const DESTINATION = "https://example.net/issue?ref=newsletter";
 const tokenOf = (url) => url.split("/").at(-1);
 const loadMessage = (user, message) => m.Message.findOne({ accountId: user.accountId, _id: message._id }).lean();
@@ -163,9 +164,11 @@ function click(message, method = "GET") {
 	return m.clickRoute[method](request, { params: Promise.resolve({ token: tokenOf(url) }) });
 }
 
-function open(message) {
+// Through Gmail's image proxy, as a reader opening the email loads its pictures, so the open counts.
+function open(message, method = "GET") {
 	const url = getOpenUrl("http://localhost:3000", message._id);
-	return m.openRoute.GET(new Request(url), { params: Promise.resolve({ token: tokenOf(url) }) });
+	const request = new Request(url, { method, headers: { "user-agent": IMAGE_PROXY } });
+	return m.openRoute[method](request, { params: Promise.resolve({ token: tokenOf(url) }) });
 }
 
 const answerOf = (response) => [response.status, response.headers.get("location"), response.headers.get("cache-control")];
@@ -551,10 +554,11 @@ describe("links in emails", () => {
 		assert.deepEqual(answerOf(await click(clicked, "HEAD")), [403, null, "no-store"]);
 
 		assert.equal((await open(opened)).headers.get("content-type"), "image/gif", "the pixel still loads");
+		assert.equal((await open(opened, "HEAD")).status, 200);
 		await flushAfter();
 		for (const message of [clicked, opened]) {
-			const { openedAt, clickedAt } = await loadMessage(user, message);
-			assert.deepEqual([openedAt, clickedAt], [undefined, undefined], "no open or click counts");
+			const { openedAt, clickedAt, scannedAt } = await loadMessage(user, message);
+			assert.deepEqual([openedAt, clickedAt, scannedAt], [undefined, undefined, undefined], "no open or click counts, and no check marks it");
 		}
 
 		assert.deepEqual(await as(admin, () => m.admin.unblockAccountAction(String(user.accountId))), { ok: true });
@@ -598,6 +602,7 @@ describe("links in emails", () => {
 		assert.ok(afterClick.clickedAt && afterClick.openedAt, "a click counts as an open too");
 		assert.ok(afterOpen.openedAt && !afterOpen.clickedAt);
 		assert.ok(!afterHead.openedAt && !afterHead.clickedAt, "HEAD never counts");
+		assert.ok(afterHead.scannedAt && !afterClick.scannedAt && !afterOpen.scannedAt, "a link checker's HEAD marks its email");
 
 		assert.deepEqual(answerOf(await click({ _id: new mongoose.Types.ObjectId() })), [302, DESTINATION, "no-store"]);
 		t.mock.method(console, "error", () => {});

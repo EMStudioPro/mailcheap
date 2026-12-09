@@ -8,6 +8,7 @@ import { markdownToHtml } from "../lib/markdown.js";
 import { findButtonProblem, hasContent, htmlToText, renderEmail } from "../lib/render-email.js";
 import { SECTION_ATTRIBUTE_PATTERN, forReader, hasSectionsInBlocks, listSections } from "../lib/sections.js";
 import { firstImageUrl } from "../lib/thumbnail.js";
+import { findAddressLinks } from "../lib/tracking.js";
 
 // Bodies as large as the API and the editor accept. Before, the first two took 6 s at 192 KB and 12 s
 // at 384 KB, and some Markdown shapes took minutes.
@@ -139,6 +140,25 @@ for (const [label, html] of Object.entries(SHAPES)) {
 			const { ms } = fastest(run, maxMs);
 			assert.ok(ms < maxMs, `${label}: ${Math.round(ms)} ms, over ${Math.round(maxMs)} ms`);
 		}
+	});
+}
+
+// Links whose words are their address go out untracked (lib/tracking.js findAddressLinks): each link's words are read
+// once, up to its nearest end tag.
+const ADDRESS_LINK_SHAPES = {
+	...SHAPES,
+	"address links": repeat('<a href="https://example.org">example.org</a>'),
+	"address links left open": repeat('<a href="https://example.org">example.org'),
+	"links sharing one end tag": `${repeat('<a href="https://example.org">')}</a>`,
+	"links of unclosed tags": repeat('<a href="https://example.org"><span</a>'),
+	"links of entities": repeat('<a href="https://example.org">&#x&a</a>'),
+	"links of long addresses": repeat(`<a href="https://example.org">${"a.".repeat(148)}org</a>`),
+};
+
+for (const [label, html] of Object.entries(ADDRESS_LINK_SHAPES)) {
+	test(`sending finds the links that read as their address in "${label}" (500 KB) in linear time`, () => {
+		const { ms } = fastest(() => findAddressLinks(html), maxMs);
+		assert.ok(ms < maxMs, `${label}: ${Math.round(ms)} ms, over ${Math.round(maxMs)} ms`);
 	});
 }
 
