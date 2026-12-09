@@ -107,6 +107,24 @@ test("customers can't claim MailCheap's domains", () => {
 	for (const domain of ["example", "-bad.com", "a..b.com", "exa mple.com"]) assert.match(getDomainProblem(domain, options), /Enter a domain/, domain);
 });
 
+test("on a server its owner runs, the domains the app is under are the owner's to send from, and the app's host never is", () => {
+	const options = { sharedDomain: null, appHost: "mail.example.com", ownerRoot: "example.com" };
+	assert.equal(getDomainProblem("example.com", options), null);
+	assert.equal(getDomainProblem("news.example.com", options), null);
+	for (const domain of ["mail.example.com", "x.mail.example.com", "amazonses.com", "foo.vercel.app", "mailcheap.ai"]) {
+		assert.match(getDomainProblem(domain, options), /can't be added/, domain);
+	}
+
+	const deep = { sharedDomain: null, appHost: "mail.letters.example.co.uk:3000", ownerRoot: "example.co.uk" };
+	for (const domain of ["letters.example.co.uk", "example.co.uk"]) assert.equal(getDomainProblem(domain, deep), null, domain);
+	for (const domain of ["co.uk", "mail.letters.example.co.uk"]) assert.match(getDomainProblem(domain, deep), /can't be added/, domain);
+
+	// The cloud names no owner: a domain its app is under stays MailCheap's.
+	assert.match(getDomainProblem("example.com", { sharedDomain: null, appHost: "mail.example.com" }), /can't be added/);
+	// A shared domain stays reserved both ways, whoever runs the server.
+	assert.match(getDomainProblem("example.com", { ...options, sharedDomain: "letters.example.com" }), /can't be added/);
+});
+
 test("with the app's own domain shared, <slug>.mailcheap.ai is the shared address and the rest of mailcheap.ai stays MailCheap's", () => {
 	const sharedDomain = "mailcheap.ai";
 	const options = { sharedDomain, appHost: "mailcheap.ai" };
