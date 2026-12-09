@@ -376,6 +376,12 @@ describe("clicks per link", () => {
 		assert.ok(message.clickedAt && message.openedAt, "ten minutes after it arrived, a click is its reader's");
 		assert.equal(message.openedBy, "person");
 
+		await arrived(proxied, 5_000);
+		await pixel(proxied, AGENTS.imageProxy);
+		message = await load(proxied);
+		assert.ok(!message.openedAt && !message.scannedAt, "Gmail's image proxy loads a new email's pictures by itself in its first minute: no read");
+		assert.equal((await contactOf(proxied)).stats?.opens ?? 0, 0);
+		await arrived(proxied, 5 * 60_000);
 		await pixel(proxied, AGENTS.imageProxy);
 		message = await load(proxied);
 		assert.ok(message.openedAt && !message.scannedAt);
@@ -393,6 +399,7 @@ describe("clicks per link", () => {
 		await click(storyToken(prefetched));
 		assert.ok((await load(prefetched)).clickedAt, "so its reader's click minutes later counts");
 
+		await arrived(checked, 5 * 60_000);
 		const head = await pixel(checked, AGENTS.imageProxy, "HEAD");
 		assert.deepEqual([head.status, head.headers.get("content-type"), await head.text()], [200, "image/gif", ""]);
 		message = await load(checked);

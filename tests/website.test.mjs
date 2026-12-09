@@ -8,7 +8,7 @@ import { READER_TEXT_DEFAULTS, READER_TEXT_LIMITS, fillReaders, getReaderTexts, 
 import { getSignupForm } from "../lib/signup-form.js";
 import { renderDonePage, renderFormPage } from "../lib/signup-form-page.js";
 import { createUnsubscribeToken } from "../lib/unsubscribe.js";
-import { activate, addAuthor, anonymous, as, callApi, catchNotFound, catchRedirect, confirmFromPage, form, signIn, startTestApp } from "./helpers/app.mjs";
+import { activate, addAuthor, anonymous, as, callApi, catchNotFound, catchRedirect, confirmFromPage, form, signIn, startTestApp, withEnv } from "./helpers/app.mjs";
 import { revalidatedPaths } from "./stubs/next-cache.mjs";
 import { runWithRequest } from "./stubs/next-headers.mjs";
 import { flushAfter } from "./stubs/next-server.mjs";
@@ -471,6 +471,46 @@ describe("custom code", () => {
 
 // What readers read as they sign up, in the owner's words and language (lib/reader-texts.js): on the website and on
 // every signup form, MailCheap's where the owner wrote none.
+// Fork (FORK.md): a host that only carries a newsletter's email links (proxy.js, LINK_HOST_HOME_URL).
+describe("a link host without a website", () => {
+	const HOME = "https://www.sender.example.com";
+	const visit = (host, path) => m.proxy(new m.NextRequest(`https://${host}${path}`, { headers: { host } }));
+	function outcome(response) {
+		const rewrite = response.headers.get("x-middleware-rewrite");
+		if (rewrite) return { rewrite: new URL(rewrite).pathname };
+		if (response.headers.get("x-middleware-next")) return { next: true };
+		return { status: response.status, location: response.headers.get("location") };
+	}
+
+	test("its front page opens the sender's own site; the links of its emails answer, and nothing of the app does", async () => {
+		const user = await customer("link-host@example.com");
+		const newsletter = await createNewsletter(user, { name: "Linked notes", postalAddress: "1 Main St, Paris" });
+		const scope = { accountId: user.accountId, _id: newsletter.id };
+		await m.Newsletter.updateOne(scope, { $set: { archiveHost: "links.sender.example.com", archiveEnabled: false } });
+
+		await withEnv({ LINK_HOST_HOME_URL: HOME }, async () => {
+			assert.deepEqual(outcome(await visit("links.sender.example.com", "/")), { status: 302, location: `${HOME}/` });
+			assert.deepEqual(outcome(await visit("left.sender.example.com", "/")), { status: 302, location: `${HOME}/` }, "a host no newsletter has anymore");
+			for (const path of ["/o/abc.def", "/c/abc.def.ghi", "/unsubscribe", "/api/unsubscribe"]) {
+				assert.deepEqual(outcome(await visit("links.sender.example.com", path)), { next: true }, path);
+			}
+			for (const path of ["/signin", "/campaigns", "/api/v1/newsletters"]) {
+				assert.equal((await visit("links.sender.example.com", path)).status, 404, `${path}: never the app`);
+			}
+			assert.deepEqual(outcome(await visit("localhost:3000", "/signin")), { next: true }, "the app's own host is untouched");
+		});
+		assert.notEqual((await visit("links.sender.example.com", "/")).status, 302, "without the setting, no redirect");
+		await withEnv({ LINK_HOST_HOME_URL: "http://www.sender.example.com" }, async () => {
+			assert.notEqual((await visit("links.sender.example.com", "/")).status, 302, "https only");
+		});
+
+		await m.Newsletter.updateOne(scope, { $set: { archiveHost: "news.sender.example.com", archiveEnabled: true } });
+		await withEnv({ LINK_HOST_HOME_URL: HOME }, async () => {
+			assert.deepEqual(outcome(await visit("news.sender.example.com", "/")), { rewrite: `/archive/${newsletter.slug}` }, "a host with a website shows it");
+		});
+	});
+});
+
 describe("signup texts", () => {
 	const SPANISH = {
 		subscribe: "Suscribirme",

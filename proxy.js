@@ -1,7 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse } from "next/server";
 import { getArchiveHostUrl } from "@/lib/archive-hosts";
-import { isCloud } from "@/lib/config";
+import { getLinkHostHomeUrl, isCloud } from "@/lib/config";
 import { resolveArchiveHost } from "@/lib/host-routing";
 import { siteExtensions } from "@/lib/site-extensions";
 import { getSsoLoginUrl } from "@/lib/sso-rules";
@@ -81,9 +81,12 @@ export async function proxy(request) {
 	const { pathname } = request.nextUrl;
 	if (pathname.startsWith(BOTID_PATH_PREFIX)) return NextResponse.next();
 
-	const { isArchiveHost, slug: archiveSlug } = await resolveArchiveHost(request.headers.get("host"));
+	const { isArchiveHost, slug: archiveSlug, hasWebsite } = await resolveArchiveHost(request.headers.get("host"));
 	if (isArchiveHost) {
 		if (ARCHIVE_HOST_PATHS.some((pattern) => pattern.test(pathname))) return NextResponse.next();
+		// Fork (FORK.md): the front page of a host that only carries a newsletter's email links opens the sender's own site.
+		const homeUrl = pathname === "/" && hasWebsite === false ? getLinkHostHomeUrl() : null;
+		if (homeUrl) return NextResponse.redirect(homeUrl, 302);
 		if (!archiveSlug) return new NextResponse("Not found", { status: 404 });
 		if (pathname === "/") return rewriteTo(request, `/archive/${archiveSlug}`);
 		if (pathname === "/sitemap.xml") return rewriteTo(request, `/archive/${archiveSlug}/sitemap`);

@@ -125,7 +125,11 @@ test("the pixel counts people, Apple's privacy loads and nothing else", () => {
 	const at = (ms) => ({ sentAt: new Date(deliveredAt.getTime() - 2_000), deliveredAt, now: deliveredAt.getTime() + ms });
 	const classify = (userAgent, ms = 5_000) => classifyFetch({ userAgent, ...at(ms) });
 
-	for (const agent of ["imageProxy", "outlook", "iphoneMail", "androidGmail", "windows7Chrome109"]) assert.equal(classify(AGENTS[agent]), "person", agent);
+	for (const agent of ["outlook", "iphoneMail", "androidGmail", "windows7Chrome109"]) assert.equal(classify(AGENTS[agent]), "person", agent);
+	assert.equal(classify(AGENTS.imageProxy, 5_000), "gmail-prefetch", "Gmail's proxy loads a new email's pictures by itself, seconds after it arrives");
+	assert.equal(classify(AGENTS.imageProxy, 59_000), "gmail-prefetch");
+	assert.equal(classify(AGENTS.imageProxy, 61_000), "person", "a minute on, its reader opened it");
+	assert.equal(classifyFetch({ userAgent: AGENTS.imageProxy, sentAt: deliveredAt, now: deliveredAt.getTime() + 5_000 }), "gmail-prefetch", "counted from when it went out until its delivery is known");
 	assert.equal(classify(AGENTS.applePrivacy), "apple-privacy");
 	assert.equal(classify(`  ${AGENTS.applePrivacy} `), "apple-privacy");
 	assert.equal(classify(AGENTS.gmailPrefetch, 1_000), "gmail-prefetch");

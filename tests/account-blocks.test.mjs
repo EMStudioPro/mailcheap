@@ -151,7 +151,7 @@ function assertError(response, status, code) {
 }
 
 const BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36";
-const IMAGE_PROXY = "Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)";
+const MAIL_APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 const DESTINATION = "https://example.net/issue?ref=newsletter";
 const tokenOf = (url) => url.split("/").at(-1);
 const loadMessage = (user, message) => m.Message.findOne({ accountId: user.accountId, _id: message._id }).lean();
@@ -164,10 +164,10 @@ function click(message, method = "GET") {
 	return m.clickRoute[method](request, { params: Promise.resolve({ token: tokenOf(url) }) });
 }
 
-// Through Gmail's image proxy, as a reader opening the email loads its pictures, so the open counts.
+// From a reader's own mail app, which loads the pictures as the email is opened, so the open counts whenever it comes.
 function open(message, method = "GET") {
 	const url = getOpenUrl("http://localhost:3000", message._id);
-	const request = new Request(url, { method, headers: { "user-agent": IMAGE_PROXY } });
+	const request = new Request(url, { method, headers: { "user-agent": MAIL_APP } });
 	return m.openRoute[method](request, { params: Promise.resolve({ token: tokenOf(url) }) });
 }
 
