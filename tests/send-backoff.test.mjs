@@ -315,5 +315,17 @@ describe("a domain Gmail rate limits", () => {
 		assert.equal((await campaignOf(send)).status, "sending");
 		assert.equal(published.length, from);
 	});
+
+	test("Fork: a self-hosted server with GMAIL_PACING on waits as the cloud does when Gmail rate limits it", async () => {
+		const send = await setup("self-hosted-paced-limit@example.com", 400);
+		await runBatches(send.batches.slice(0, 2));
+		const from = published.length;
+		const limitedAt = Date.now();
+		await withEnv({ MAILCHEAP_CLOUD: "", GMAIL_PACING: "true" }, () => defer(send, GMAIL_LIMIT));
+		const paused = await campaignOf(send);
+		assert.deepEqual([paused.status, paused.pauseCode], ["paused", "rate_limited"]);
+		near((await domainOf(send)).restartAt.getTime(), limitedAt + 6 * HOUR_MS, "its Gmail day starts again when its sends go on");
+		assert.deepEqual(published.slice(from).map(({ url }) => new URL(url).pathname), ["/api/jobs/resume-send"], "and they go on by themselves");
+	});
 });
 

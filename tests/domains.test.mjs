@@ -627,8 +627,8 @@ describe("hosts", () => {
 		assert.deepEqual(await addLiveWebsiteDomain(user, "letters.hosts.dev"), { ok: true, live: true });
 		const resolve = m.hostRouting.resolveArchiveHost;
 		assert.deepEqual(await resolve("hosts-news.mailcheapmail.com"), { isArchiveHost: true, slug: "hosts-news" });
-		assert.deepEqual(await resolve("Letters.Hosts.dev:443"), { isArchiveHost: true, slug: "hosts-news" });
-		assert.deepEqual(await resolve("unknown.example.net"), { isArchiveHost: true, slug: null });
+		assert.deepEqual(await resolve("Letters.Hosts.dev:443"), { isArchiveHost: true, slug: "hosts-news", hasWebsite: true });
+		assert.deepEqual(await resolve("unknown.example.net"), { isArchiveHost: true, slug: null, hasWebsite: false });
 		assert.deepEqual(await resolve("localhost:3000"), { isArchiveHost: false, slug: null });
 		assert.deepEqual(await resolve("mailcheap-git-main.vercel.app"), { isArchiveHost: false, slug: null });
 

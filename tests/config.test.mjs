@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getAdminAlertEmails, getAdminEmails, getConfigProblems, getReviewReplyTo, getReviewSignin, getUrgentReplyTo, isEmailAllowed } from "../lib/config.js";
+import { getAdminAlertEmails, getAdminEmails, getConfigProblems, getReviewReplyTo, getReviewSignin, getUrgentReplyTo, isEmailAllowed, isGmailPaced } from "../lib/config.js";
 import { register } from "../instrumentation.js";
 
 const STRONG = { BETTER_AUTH_SECRET: "s".repeat(32), SUPPRESSION_HASH_KEY: "k".repeat(32) };
@@ -155,4 +155,11 @@ test("REVIEW_SIGNIN_EMAIL signs in with REVIEW_SIGNIN_CODE only when both are se
 	for (const code of [undefined, "", "12345", "1234567", "abcdef", "12 345"]) {
 		assert.equal(getReviewSignin({ ...review, REVIEW_SIGNIN_CODE: code }), null, String(code));
 	}
+});
+
+test("Fork: Gmail's pace is MailCheap Cloud's, and a self-hosted server's that asks for it", () => {
+	assert.equal(isGmailPaced({ MAILCHEAP_CLOUD: "true" }), true);
+	assert.equal(isGmailPaced({}), false, "a self-hosted server sends at full speed");
+	assert.equal(isGmailPaced({ GMAIL_PACING: "true" }), true, "unless it asks for the pace");
+	assert.equal(isGmailPaced({ GMAIL_PACING: "yes" }), false, "only exactly true");
 });

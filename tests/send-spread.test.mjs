@@ -13,7 +13,7 @@ import {
 	getSenderPace,
 	sortGmailLine,
 } from "../lib/send-spread.js";
-import { activate, addAuthor, as, catchRedirect, form, jsonRequest, signIn, startTestApp } from "./helpers/app.mjs";
+import { activate, addAuthor, as, catchRedirect, form, jsonRequest, signIn, startTestApp, withEnv } from "./helpers/app.mjs";
 import { published } from "./stubs/qstash.mjs";
 
 const MINUTE_MS = 60_000;
@@ -53,6 +53,7 @@ test("an hour sends at most an eighth of its day, never under 1,000, spread even
 	assert.equal(getSenderMs(busy, 300), 12 * HOUR_MS, "today's 2,000 are used");
 	assert.equal(getSenderMs(null, 10_000), 0, "nothing holds Gmail back");
 	assert.equal(getSenderPace({}, { now, env: { MAILCHEAP_CLOUD: "" } }), null, "a self-hosted server");
+	assert.equal(getSenderPace({}, { now, env: { MAILCHEAP_CLOUD: "", GMAIL_PACING: "true" } }).cap, 2000, "Fork: unless it asks for the pace");
 });
 
 test("each batch of Gmail readers starts at its first email's time", () => {
@@ -98,6 +99,7 @@ test("the dashboard says how many Gmail readers get a send today and on the next
 	assert.deepEqual(getGmailDays(restart, 800).days, [800], "after the wait, even when they fit today");
 	assert.equal(getPace({ sender: { domain: "news.example.org" }, now, env: CLOUD }).sender.domain, "news.example.org");
 	assert.equal(getPace({ env: { MAILCHEAP_CLOUD: "" } }), null, "a self-hosted server sends at full speed");
+	assert.equal(getPace({ sender: { domain: "news.example.org" }, now, env: { GMAIL_PACING: "true" } }).sender.domain, "news.example.org", "Fork: unless it asks for the pace");
 	assert.deepEqual([formatPaceTime(0.4), formatPaceTime(0.01), formatPaceTime(27), formatPaceTime(81)], ["24 minutes", "1 minute", "27 hours", "about 3 days"]);
 });
 
@@ -288,6 +290,29 @@ describe("a domain's Gmail pace", () => {
 		assert.equal(getSenderMs(pace, 0), 12 * HOUR_MS);
 		const next = await m.warmup.getSenderWarmup(account, domain, new Date(tomorrow.getTime() + DAY_MS + HOUR_MS));
 		assert.equal(next.cap, 700, "a day with nothing sent since leaves it there");
+	});
+
+	test("Fork: a self-hosted server with GMAIL_PACING on paces its Gmail readers the same, and sends at full speed without it", async () => {
+		const selfHosted = (email) => ({ MAILCHEAP_CLOUD: "", ALLOWED_EMAILS: email });
+		const user = await setup("self-hosted-pace@example.com", { gmail: 1500, others: 100 });
+		const start = Date.now();
+		const batches = await withEnv({ ...selfHosted("self-hosted-pace@example.com"), GMAIL_PACING: "true" }, async () => send(user, await draft(user)));
+		const gmail = [];
+		for (const batch of batches) {
+			if (await isGmail(batch)) gmail.push(batch);
+			else assert.equal(batch.notBefore, undefined, "other inboxes at once");
+		}
+		assert.equal(gmail.length, 30);
+		const expected = getGmailBatchStarts(30, getSenderPace({}, { now: new Date(start), env: { GMAIL_PACING: "true" } }));
+		gmail.forEach((batch, index) => assert.ok(Math.abs(startOf(batch, start) - (expected[index] ?? start / 1000) * 1000) < MINUTE_MS));
+		assert.ok(startOf(gmail.at(-1), start) - start > HOUR_MS, "1,000 an hour at most, so its 1,500 Gmail readers take over an hour");
+		assert.ok(await m.SenderDomain.exists({ accountId: user.accountId, domain: await identityOf(user) }), "its domain is kept from this send");
+
+		const fast = await setup("self-hosted-full-speed@example.com", { gmail: 1500 });
+		const atOnce = await withEnv(selfHosted("self-hosted-full-speed@example.com"), async () => send(fast, await draft(fast)));
+		assert.equal(atOnce.length, 30);
+		assert.ok(atOnce.every(({ notBefore }) => notBefore === undefined), "without it, every batch at once");
+		assert.equal(await m.SenderDomain.exists({ accountId: fast.accountId }), null, "and no domain is kept");
 	});
 
 	test("its first send: other inboxes at once, Gmail readers at the pace, its first day's 2,000 at most", async () => {

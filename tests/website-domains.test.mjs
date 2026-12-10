@@ -168,7 +168,7 @@ describe("setting up", () => {
 		setup = await readSetup(user);
 		assert.deepEqual([setup.live, setup.status, setup.setup.map(({ key }) => key)], [true, "Live", ["cname"]]);
 
-		assert.deepEqual(await m.hostRouting.resolveArchiveHost("news.site-owner.dev"), { isArchiveHost: true, slug: "site-notes" });
+		assert.deepEqual(await m.hostRouting.resolveArchiveHost("news.site-owner.dev"), { isArchiveHost: true, slug: "site-notes", hasWebsite: true });
 		assert.deepEqual(await m.hostRouting.resolveArchiveHost(`site-notes.${SHARED_DOMAIN}`), { isArchiveHost: true, slug: "site-notes" });
 		const email = await sendTest(user);
 		assert.match(email.html, /https:\/\/news\.site-owner\.dev\/c\//);
@@ -185,7 +185,7 @@ describe("setting up", () => {
 		assert.deepEqual(await setDomain(squatter, "news.left-behind.dev"), { ok: true, live: false }, "the owner's CNAME and TXT records are still there");
 		assert.equal((await findNewsletter(squatter)).archiveHost, undefined);
 		assert.equal((await readSetup(squatter)).setup.find(({ key }) => key === "ownership").status, "Waiting for DNS");
-		assert.deepEqual(await m.hostRouting.resolveArchiveHost("news.left-behind.dev"), { isArchiveHost: true, slug: null }, "it names no newsletter");
+		assert.deepEqual(await m.hostRouting.resolveArchiveHost("news.left-behind.dev"), { isArchiveHost: true, slug: null, hasWebsite: false }, "it names no newsletter");
 
 		await pointWebsiteDomain(squatter, "news.left-behind.dev");
 		assert.deepEqual(await checkDomain(squatter), { ok: true, live: true, pointed: true }, "whoever manages the domain now can add their own");
