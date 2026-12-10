@@ -40,6 +40,8 @@ const messageSchema = new mongoose.Schema(
 		sendAfter: { type: Date },
 		// The email provider's id for it, when the send returns one; else the first event fills it in.
 		providerMessageId: { type: String },
+		// Fork (FORK.md): "resend" when it left through Resend (lib/resend-wire.js); unset through the email provider.
+		wire: { type: String },
 		error: { type: String },
 		sentAt: Date,
 		deliveredAt: Date,
