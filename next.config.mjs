@@ -41,6 +41,8 @@ const SITE_EXTENSIONS = Object.entries({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+	// In development only: the host name the dev server is opened under from other devices.
+	allowedDevOrigins: ["devbox"],
 	poweredByHeader: false,
 	turbopack: { resolveAlias: Object.fromEntries(SITE_EXTENSIONS) },
 	// Read from disk by its route, so the build can't see it's needed.
